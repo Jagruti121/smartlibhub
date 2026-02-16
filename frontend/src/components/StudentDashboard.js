@@ -18,10 +18,13 @@ const StudentDashboard = () => {
   const [config, setConfig] = useState({ issuePeriod: 14 });
 
   useEffect(() => {
-    fetchStudent();
-    fetchBooks();
-    fetchRoadmaps();
-    fetchConfig();
+    const fetchData = async () => {
+      await fetchStudent();
+      await fetchBooks();
+      await fetchRoadmaps();
+      await fetchConfig();
+    };
+    fetchData();
   }, [id]);
 
   const fetchStudent = async () => {
