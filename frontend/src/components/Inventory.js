@@ -165,7 +165,7 @@ const Inventory = () => {
               onChange={(e) => setFormData({ ...formData, category: e.target.value })}
               placeholder="e.g., Fiction, Science, History"
               data-testid="category-input"
-              style={{ background: formData.category && !formData.isbn ? '#dbeafe' : 'white' }}
+              style={{ background: formData.category && formData.isbn ? '#dbeafe' : 'white' }}
             />
           </div>
         </div>
