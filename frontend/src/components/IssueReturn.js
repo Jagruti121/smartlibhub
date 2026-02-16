@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Camera, X, Search, CheckCircle, XCircle } from 'lucide-react';
-import BarcodeScannerComponent from 'react-qr-barcode-scanner';
+import { default as BarcodeScannerComponent } from 'react-qr-barcode-scanner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
