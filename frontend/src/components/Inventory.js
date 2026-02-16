@@ -143,7 +143,7 @@ const Inventory = () => {
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               placeholder="Book title"
               data-testid="title-input"
-              style={{ background: formData.title && !formData.isbn ? '#dbeafe' : 'white' }}
+              style={{ background: formData.title && formData.isbn ? '#dbeafe' : 'white' }}
             />
           </div>
           <div>
