@@ -154,7 +154,7 @@ const Inventory = () => {
               onChange={(e) => setFormData({ ...formData, author: e.target.value })}
               placeholder="Author name"
               data-testid="author-input"
-              style={{ background: formData.author && !formData.isbn ? '#dbeafe' : 'white' }}
+              style={{ background: formData.author && formData.isbn ? '#dbeafe' : 'white' }}
             />
           </div>
           <div>
