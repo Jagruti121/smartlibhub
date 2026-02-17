@@ -12,17 +12,17 @@ from datetime import datetime, timezone, timedelta
 import qrcode
 import io
 import base64
-from emergentintegrations.llm.chat import LlmChat, UserMessage
 import requests
 from apscheduler.schedulers.background import BackgroundScheduler
+import google.generativeai as genai
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
 # MongoDB connection
-mongo_url = os.environ['MONGO_URL']
+mongo_url = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+db = client[os.environ.get('DB_NAME', 'library_db')]
 
 # Create the main app
 app = FastAPI()
@@ -102,7 +102,6 @@ def generate_qr_code(data: str) -> str:
 
 async def send_email_reminder(student_email: str, book_title: str, due_date: str, is_overdue: bool):
     """Send email reminder - placeholder for EmailJS integration"""
-    # This would integrate with EmailJS on frontend or use SMTP on backend
     subject = "Overdue Book Notice" if is_overdue else "Book Return Reminder"
     message = f"Your book '{book_title}' is {'overdue' if is_overdue else 'due on ' + due_date}"
     logging.info(f"Email sent to {student_email}: {subject} - {message}")
@@ -282,22 +281,31 @@ async def chat_with_ai(chat_msg: ChatMessage):
         if not student:
             raise HTTPException(status_code=404, detail="Student not found")
         
-        # Initialize Gemini chat
-        chat = LlmChat(
-            api_key=os.environ.get('EMERGENT_LLM_KEY'),
-            session_id=f"student_{chat_msg.studentId}",
-            system_message=f"You are LibAI, an AI librarian assistant. You're helping {student['name']}, a {student['year']} year {student['department']} student. Provide personalized learning roadmaps and book recommendations."
-        ).with_model("gemini", "gemini-3-flash-preview")
+        # Configure Official Google Gemini SDK
+        api_key = os.environ.get('EMERGENT_LLM_KEY')
+        if not api_key:
+            raise HTTPException(status_code=500, detail="Missing API Key in .env")
+            
+        genai.configure(api_key=api_key)
         
-        user_message = UserMessage(text=chat_msg.message)
-        response = await chat.send_message(user_message)
+        system_instruction = f"System Instruction: You are LibAI, an AI librarian assistant. You're helping {student['name']}, a {student['year']} year {student['department']} student. Provide personalized learning roadmaps and book recommendations.\n\n"
+        full_prompt = f"{system_instruction}User Request: {chat_msg.message}"
+        
+        # Try 1.5-flash first, fallback to the universally available gemini-pro if it hits a 404
+        try:
+            model = genai.GenerativeModel('gemini-1.5-flash')
+            response = model.generate_content(full_prompt)
+        except Exception as model_err:
+            logging.warning(f"Failed with 1.5-flash, falling back to gemini-pro. Error: {str(model_err)}")
+            model = genai.GenerativeModel('gemini-pro')
+            response = model.generate_content(full_prompt)
         
         # Search for relevant books in library
         books = await db.books.find({}, {"_id": 0}).to_list(1000)
         available_books = [b for b in books if b['status'] == 'Available']
         
         return {
-            "response": response,
+            "response": response.text,
             "availableBooks": available_books[:5]  # Top 5 available books
         }
     except Exception as e:

@@ -23,8 +23,10 @@ const Inventory = () => {
   const fetchBooks = async () => {
     try {
       const response = await fetch(`${API}/books`);
-      const data = await response.json();
-      setBooks(data);
+      if (response.ok) {
+        const data = await response.json();
+        setBooks(data);
+      }
     } catch (error) {
       console.error('Error fetching books:', error);
     }
@@ -39,22 +41,35 @@ const Inventory = () => {
     setLoading(true);
     try {
       const response = await fetch(`${API}/books/search/isbn/${formData.isbn}`);
+      
+      // NEW: Check if the backend actually responded properly
+      if (!response.ok) {
+        throw new Error(`Backend Error: Status ${response.status}`);
+      }
+
+      // NEW: Verify the response is JSON (prevents HTML parsing crashes)
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        throw new Error("Received HTML instead of JSON. Check if your backend is running and REACT_APP_BACKEND_URL is correct!");
+      }
+
       const data = await response.json();
       
       if (data.error) {
-        alert('Book not found in Google Books API');
+        alert(`Book not found in Google Books API (API Response: ${data.error})`);
       } else {
         setFormData({
           ...formData,
-          title: data.title,
-          author: data.author,
-          category: data.category,
-          description: data.description
+          title: data.title || '',
+          author: data.author || '',
+          category: data.category || '',
+          description: data.description || ''
         });
       }
     } catch (error) {
       console.error('Error searching book:', error);
-      alert('Failed to search book');
+      // NEW: Alert the exact error message to the user
+      alert(`Failed to search book: ${error.message}`);
     }
     setLoading(false);
   };
@@ -76,10 +91,12 @@ const Inventory = () => {
         alert('Book added successfully');
         setFormData({ isbn: '', title: '', author: '', category: '', description: '' });
         fetchBooks();
+      } else {
+        alert('Failed to add book to database');
       }
     } catch (error) {
       console.error('Error adding book:', error);
-      alert('Failed to add book');
+      alert('Failed to add book (Network Error)');
     }
   };
 
@@ -116,7 +133,7 @@ const Inventory = () => {
                 type="text"
                 value={formData.isbn}
                 onChange={(e) => setFormData({ ...formData, isbn: e.target.value })}
-                placeholder="Enter ISBN"
+                placeholder="Enter ISBN (e.g., 9780132350884)"
                 className="flex-1"
                 data-testid="isbn-input"
               />
